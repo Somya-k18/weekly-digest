@@ -239,7 +239,7 @@ def parse_json_text(text):
     return json.loads(text)
 
 
-def gemini_json(prompt, model, api_key, retries=4):
+def gemini_json(prompt, model, api_key, retries=5):
     body = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
@@ -260,7 +260,7 @@ def gemini_json(prompt, model, api_key, retries=4):
             detail = exc.read().decode(errors="replace")[:300]
             last_error = f"HTTP {exc.code}: {detail}"
             if exc.code in (429, 500, 503) and attempt < retries - 1:
-                wait = 20 * (attempt + 1)
+                wait = 15 * (attempt + 1)
                 log(f"  ! Gemini {exc.code}, retrying in {wait}s")
                 time.sleep(wait)
                 continue
@@ -272,6 +272,19 @@ def gemini_json(prompt, model, api_key, retries=4):
     raise RuntimeError(f"Gemini request failed: {last_error}")
 
 
+def ask_gemini(cfg, prompt, api_key):
+    """Try the main model; if it stays unavailable, try each model in fallback_models."""
+    models = [cfg["model"]] + list(cfg.get("fallback_models") or [])
+    last = None
+    for i, model in enumerate(models):
+        try:
+            return gemini_json(prompt, model, api_key, retries=5 if i == 0 else 2)
+        except RuntimeError as exc:
+            last = exc
+            log(f"  ! model '{model}' failed: {str(exc)[:120]}")
+    raise last
+
+
 def pick_items(cfg, topic, candidates, api_key):
     n = cfg.get("items_per_topic", 4)
     slim = [{"id": c["id"], "source": c["source"], "title": c["title"],
@@ -281,7 +294,7 @@ def pick_items(cfg, topic, candidates, api_key):
         TOPIC=topic["name"], DESC=topic.get("description", ""), DAYS=cfg.get("days_back", 8),
         N=n, CANDIDATES=json.dumps(slim, ensure_ascii=False),
     )
-    data = gemini_json(prompt, cfg["model"], api_key)
+    data = ask_gemini(cfg, prompt, api_key)
     picked, used = [], set()
     for it in data.get("items", []):
         try:
@@ -318,7 +331,7 @@ def build_overview(cfg, sections, api_key):
     prompt = render_prompt(OVERVIEW_PROMPT, NAME=cfg["newsletter_name"],
                            READER=cfg["reader_profile"].strip(),
                            ITEMS=json.dumps(flat, ensure_ascii=False))
-    data = gemini_json(prompt, cfg["model"], api_key)
+    data = ask_gemini(cfg, prompt, api_key)
     tldr = [str(x) for x in data.get("tldr", [])][:3]
     pick = None
     try:
@@ -372,7 +385,7 @@ def render_html(cfg, issue):
     for sec in issue["sections"]:
         out.append(f'<h2 style="font-size:18px;margin:26px 4px 10px;">{esc(sec.get("emoji", ""))} {esc(sec["name"])}</h2>')
         if not sec["items"]:
-            out.append('<div style="background:#ffffff;border-radius:12px;padding:14px 18px;color:#6b7280;">Nothing noteworthy found this week.</div>')
+            out.append(f'<div style="background:#ffffff;border-radius:12px;padding:14px 18px;color:#6b7280;">{esc(sec.get("note") or "Nothing noteworthy found this week.")}</div>')
         for it in sec["items"]:
             fg, bg = BADGES.get(it["pricing"], BADGES["Unknown"])
             label = "Pricing: check site" if it["pricing"] == "Unknown" else it["pricing"]
@@ -481,17 +494,25 @@ def build_issue(cfg, now):
     for topic in cfg["topics"]:
         log(f"Topic: {topic['name']}")
         candidates = collect_candidates(cfg, topic, seen, now_utc)
-        items = []
+        items, note = [], ""
         if candidates:
-            items = pick_items(cfg, topic, candidates, api_key)
+            try:
+                items = pick_items(cfg, topic, candidates, api_key)
+            except RuntimeError as exc:
+                log(f"  ! could not summarize this topic: {exc}")
+                note = "This section could not be generated this week (the AI service was busy)."
             time.sleep(cfg.get("pause_seconds", 6))  # stay under free-tier rate limits
         else:
             log("  (no candidates)")
         new_links.update(i["link"] for i in items)
-        sections.append({"name": topic["name"], "emoji": topic.get("emoji", ""), "items": items})
+        sections.append({"name": topic["name"], "emoji": topic.get("emoji", ""), "items": items, "note": note})
     if not any(s["items"] for s in sections):
         sys.exit("No items found for any topic - check your feeds and internet access. Nothing was sent.")
-    tldr, pick = build_overview(cfg, sections, api_key)
+    try:
+        tldr, pick = build_overview(cfg, sections, api_key)
+    except RuntimeError as exc:
+        log(f"  ! skipping TL;DR and pick: {exc}")
+        tldr, pick = [], None
     save_seen(seen | new_links)
     return {"sections": sections, "tldr": tldr, "pick": pick}
 

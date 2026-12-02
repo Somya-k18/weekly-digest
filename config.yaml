@@ -11,6 +11,11 @@ timezone: "Asia/Kolkata"          # used for the date on the newsletter
 # that has a Free Tier, and paste its name here.
 model: "gemini-3.8-flash"
 
+# Optional backup models, tried only if the main model stays unavailable
+# (for example "503 high demand"). Pick other Flash models that have a Free
+# Tier on the pricing page above. Leave as [] to use only the main model.
+fallback_models: ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+
 days_back: 8                      # only consider items from the last N days
 items_per_topic: 4                # how many items per section in the newsletter
 per_feed_limit: 8                 # max candidates taken from any single feed

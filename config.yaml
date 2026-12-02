@@ -1,0 +1,91 @@
+# ===========================================================================
+#  config.yaml  -  EVERYTHING topic-specific lives here.
+#  To build a newsletter about a different subject, edit this file only.
+# ===========================================================================
+
+newsletter_name: "My Weekly Tech Radar"
+timezone: "Asia/Kolkata"          # used for the date on the newsletter
+
+# Gemini model. If a run fails with "model not found", open
+# https://ai.google.dev/gemini-api/docs/pricing , pick a current Flash model
+# that has a Free Tier, and paste its name here.
+model: "gemini-3.8-flash"
+
+days_back: 8                      # only consider items from the last N days
+items_per_topic: 4                # how many items per section in the newsletter
+per_feed_limit: 8                 # max candidates taken from any single feed
+max_candidates_per_topic: 40      # cap sent to the AI (keeps it fast and cheap)
+pause_seconds: 6                  # pause between AI calls (free-tier rate limits)
+
+# Optional: your GitHub Pages address, adds a "View online" link in the email.
+# Example: "https://YOUR-USERNAME.github.io/YOUR-REPO"
+pages_url: ""
+
+# Who the newsletter is written for. The AI uses this to explain
+# "how you can use it". Keep it non-sensitive if your repo is public.
+reader_profile: >
+  A QA engineer (manual testing, API testing with Postman, basic Selenium with
+  Java) who also does freelance work in content creation and AI automation,
+  and wants to use new AI and coding tools efficiently in daily work.
+
+# ---------------------------------------------------------------------------
+# Topics. Each topic becomes one section of the newsletter.
+#   feeds:    RSS/Atom URLs. "filter: true" means: only keep items that
+#             contain one of the topic's keywords (use it for broad feeds
+#             like Hacker News or Product Hunt).
+#   keywords: used only by feeds with "filter: true".
+# A feed that fails to load is skipped; it never breaks the run.
+# ---------------------------------------------------------------------------
+topics:
+  - name: "QA & Testing"
+    emoji: "🧪"
+    description: "Testing tools, test automation, API testing, AI in QA"
+    keywords: [testing, "test automation", qa, playwright, selenium, cypress, postman, "api test", "ai testing", "quality assurance", flaky]
+    feeds:
+      - {name: "Test Guild", url: "https://testguild.com/feed/"}
+      - {name: "Postman Blog", url: "https://blog.postman.com/feed/"}
+      - {name: "Playwright releases", url: "https://github.com/microsoft/playwright/releases.atom"}
+      - {name: "Hacker News", url: "https://hnrss.org/newest?points=100", filter: true}
+      # Reddit often blocks cloud servers, so it is off by default:
+      # - {name: "r/QualityAssurance", url: "https://www.reddit.com/r/QualityAssurance/.rss"}
+
+  - name: "Content Creation"
+    emoji: "🎬"
+    description: "Tools and workflows for writing, video, audio, design and social media"
+    keywords: [video, voice, audio, podcast, writing, design, image, creator, social, editor, "content", thumbnail, caption]
+    feeds:
+      - {name: "Social Media Examiner", url: "https://www.socialmediaexaminer.com/feed/"}
+      - {name: "Hootsuite Blog", url: "https://blog.hootsuite.com/feed/"}
+      - {name: "Product Hunt", url: "https://www.producthunt.com/feed", filter: true}
+      - {name: "Matt Wolfe (YouTube)", url: "https://www.youtube.com/feeds/videos.xml?channel_id=UChpleBmo18P08aKCIgti38g"}
+
+  - name: "AI Automation"
+    emoji: "⚙️"
+    description: "No-code and low-code automation, workflow tools, AI-powered business automation"
+    keywords: [automation, workflow, "no-code", "low-code", zapier, n8n, make, agent, integration, "ai assistant"]
+    feeds:
+      - {name: "n8n Blog", url: "https://blog.n8n.io/rss/"}
+      - {name: "Zapier Blog", url: "https://zapier.com/blog/feeds/latest/", filter: true}
+      - {name: "Product Hunt", url: "https://www.producthunt.com/feed", filter: true}
+      - {name: "Simon Willison", url: "https://simonwillison.net/atom/everything/", filter: true}
+
+  - name: "Agentic AI"
+    emoji: "🤖"
+    description: "AI agents, MCP, agent frameworks, autonomous workflows, new model releases"
+    keywords: [agent, agentic, mcp, "model context protocol", autonomous, "computer use", "tool use", "claude code", orchestration]
+    feeds:
+      - {name: "Hugging Face Blog", url: "https://huggingface.co/blog/feed.xml"}
+      - {name: "OpenAI News", url: "https://openai.com/news/rss.xml"}
+      - {name: "Google AI Blog", url: "https://blog.google/technology/ai/rss/"}
+      - {name: "Simon Willison", url: "https://simonwillison.net/atom/everything/", filter: true}
+      - {name: "Hacker News", url: "https://hnrss.org/newest?points=100", filter: true}
+
+  - name: "Coding & Development"
+    emoji: "💻"
+    description: "AI coding assistants, developer tools, frameworks, open-source releases"
+    keywords: [coding, copilot, cursor, "claude code", ide, developer, programming, "open source", framework, "code review", llm]
+    feeds:
+      - {name: "GitHub Blog", url: "https://github.blog/feed/"}
+      - {name: "Stack Overflow Blog", url: "https://stackoverflow.blog/feed/"}
+      - {name: "Fireship (YouTube)", url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCsBjURrPoezykLs9EqgamOA"}
+      - {name: "Hacker News", url: "https://hnrss.org/newest?points=100", filter: true}

@@ -1,0 +1,39 @@
+name: Weekly Digest
+
+on:
+  schedule:
+    - cron: "30 3 * * 1"   # every Monday 03:30 UTC = 09:00 India time (cron always uses UTC)
+  workflow_dispatch:        # adds a "Run workflow" button so you can test any time
+
+permissions:
+  contents: write           # lets the job save new issues back to the repo
+
+jobs:
+  build-and-send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build newsletter and send email
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: python digest.py --config config.yaml
+
+      - name: Save issue to the archive
+        run: |
+          git config user.name "digest-bot"
+          git config user.email "digest-bot@users.noreply.github.com"
+          git add docs data
+          git diff --cached --quiet || git commit -m "Add issue $(date -u +%F)"
+          git push

@@ -21,6 +21,7 @@ Secrets (environment variables):
 """
 import argparse
 import html
+import http.client
 import json
 import os
 import re
@@ -43,6 +44,8 @@ import yaml
 USER_AGENT = "Mozilla/5.0 (compatible; WeeklyDigestBot/1.0)"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 SEEN_FILE = Path("data/seen.json")
+START_TIME = time.time()
+TIME_BUDGET_SECONDS = 22 * 60  # stop asking the AI after this, so the job ends before the 30-minute workflow limit
 
 # pricing label -> (text colour, background colour)
 BADGES = {
@@ -251,7 +254,7 @@ def gemini_json(prompt, model, api_key, retries=5):
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         )
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=90) as resp:
                 data = json.load(resp)
             parts = data["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
@@ -262,6 +265,15 @@ def gemini_json(prompt, model, api_key, retries=5):
             if exc.code in (429, 500, 503) and attempt < retries - 1:
                 wait = 15 * (attempt + 1)
                 log(f"  ! Gemini {exc.code}, retrying in {wait}s")
+                time.sleep(wait)
+                continue
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, http.client.HTTPException) as exc:
+            # timeouts, dropped connections, DNS hiccups (HTTPError is handled above)
+            last_error = f"network error ({exc!r})"
+            if attempt < retries - 1:
+                wait = 15 * (attempt + 1)
+                log(f"  ! {last_error}, retrying in {wait}s")
                 time.sleep(wait)
                 continue
             break
@@ -277,6 +289,8 @@ def ask_gemini(cfg, prompt, api_key):
     models = [cfg["model"]] + list(cfg.get("fallback_models") or [])
     last = None
     for i, model in enumerate(models):
+        if time.time() - START_TIME > TIME_BUDGET_SECONDS:
+            raise RuntimeError("time budget used up, skipping this AI call")
         try:
             return gemini_json(prompt, model, api_key, retries=5 if i == 0 else 2)
         except RuntimeError as exc:
@@ -507,6 +521,8 @@ def build_issue(cfg, now):
         new_links.update(i["link"] for i in items)
         sections.append({"name": topic["name"], "emoji": topic.get("emoji", ""), "items": items, "note": note})
     if not any(s["items"] for s in sections):
+        if any(s.get("note") for s in sections):
+            sys.exit("The AI service was unavailable for every topic, so nothing was sent. Run the workflow again later.")
         sys.exit("No items found for any topic - check your feeds and internet access. Nothing was sent.")
     try:
         tldr, pick = build_overview(cfg, sections, api_key)

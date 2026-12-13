@@ -2,7 +2,7 @@ name: Weekly Digest
 
 on:
   schedule:
-    - cron: "30 3 * * 1"   # every Monday 03:30 UTC = 09:00 India time (cron always uses UTC)
+    - cron: "47 0 * * 1"   # every Monday 00:47 UTC = 06:17 India time (cron always uses UTC)
   workflow_dispatch:        # adds a "Run workflow" button so you can test any time
 
 permissions:
@@ -36,4 +36,5 @@ jobs:
           git config user.email "digest-bot@users.noreply.github.com"
           git add docs data
           git diff --cached --quiet || git commit -m "Add issue $(date -u +%F)"
+          git pull --rebase   # the timing probe may have pushed in the meantime
           git push

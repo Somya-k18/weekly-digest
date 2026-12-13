@@ -14,7 +14,11 @@ model: "gemini-3.8-flash"
 # Optional backup models, tried only if the main model stays unavailable
 # (for example "503 high demand"). Pick other Flash models that have a Free
 # Tier on the pricing page above. Leave as [] to use only the main model.
-fallback_models: ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+fallback_models: []
+
+# Timing experiment (probe.py): by default only the main model is tested, which
+# keeps quota use tiny. Set to true to also test the backup models above.
+probe_all_models: false
 
 days_back: 8                      # only consider items from the last N days
 items_per_topic: 4                # how many items per section in the newsletter

@@ -1,0 +1,62 @@
+name: Timing Probe
+
+# Measures how late GitHub starts jobs and whether Gemini answers, at 6 different times a day.
+# Results go to data/probe-log.csv. Read them in the run's Summary tab, or run `py probe_report.py`.
+# When the experiment is over: Actions -> Timing Probe -> "..." menu -> Disable workflow.
+
+on:
+  schedule:
+    # Times are UTC. IST = UTC + 5:30. Odd minutes avoid GitHub's busiest moments,
+    # and :17 keeps clear of the weekly newsletter job (which runs at :47).
+    - cron: "17 0 * * *"    # 05:47 IST
+    - cron: "17 4 * * *"    # 09:47 IST
+    - cron: "17 8 * * *"    # 13:47 IST
+    - cron: "17 12 * * *"   # 17:47 IST
+    - cron: "17 16 * * *"   # 21:47 IST
+    - cron: "17 20 * * *"   # 01:47 IST
+  workflow_dispatch:         # manual test button (manual runs are ignored by the report)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: timing-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run probe
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: python probe.py
+
+      - name: Show summary on the run page
+        run: |
+          {
+            echo '```'
+            python probe_report.py
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save results
+        run: |
+          git config user.name "digest-bot"
+          git config user.email "digest-bot@users.noreply.github.com"
+          git add data/probe-log.csv
+          git diff --cached --quiet || git commit -m "Probe result $(date -u +%F-%H%M)"
+          git pull --rebase
+          git push

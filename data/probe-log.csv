@@ -1,0 +1,2 @@
+utc_time,ist_slot,event,github_delay_min,model,result,latency_s,detail
+2026-12-14T03:50:38Z,17:47,schedule,-506.4,gemini-3.8-flash,ok,45.6,
